@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>GHOST AI | Ultra Architecture</title>
+    
+    <!-- Icons & Fonts -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono&display=swap" rel="stylesheet">
+    
+    <style>
+        /* 
+        ========================================
+        CSS VARIABLES & THEMES
+        ========================================
+        */
+        :root {
+            --primary: #ff0000;
+            --primary-glow: rgba(255, 0, 0, 0.4);
+            --bg-dark: #0a0a0a;
+            --surface: #121212;
+            --glass: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --text-main: #ffffff;
+            --text-dim: #a0a0a0;
+            --nav-bg: rgba(10, 10, 10, 0.85);
+            --radius: 20px;
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        body.light-mode {
+            --bg-dark: #f0f2f5;
+            --surface: #ffffff;
+            --text-main: #1a1a1a;
+            --text-dim: #65676b;
+            --glass: rgba(0, 0, 0, 0.05);
+            --glass-border: rgba(0, 0, 0, 0.1);
+            --nav-bg: rgba(255, 255, 255, 0.9);
+        }
+
+        /* 
+        ========================================
+        CORE STYLES
+        ========================================
+        */
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        body, html {
+            margin: 0; padding: 0;
+            height: 100%; width: 100%;
+            background: var(--bg-dark);
+            color: var(--text-main);
+            overflow: hidden;
+        }
+
+        /* Splash Screen */
+        #splash {
+            position: fixed; top:0; left:0; width:100%; height:100%;
+            background: #000; z-index: 9999;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+        }
+        .ghost-logo-anim {
+            font-size: 3.5rem; font-weight: 800; color: var(--primary);
+            letter-spacing: 8px; text-shadow: 0 0 20px var(--primary-glow);
+            animation: float 3s infinite ease-in-out;
+        }
+        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-20px); } }
+        
+        #start-btn {
+            margin-top: 50px; padding: 18px 45px;
+            background: var(--primary); color: white; border: none;
+            border-radius: 40px; font-weight: 700; cursor: pointer;
+            box-shadow: 0 10px 30px var(--primary-glow);
+            transition: 0.3s; display: none;
+        }
+
+        /* 
+        ========================================
+        LAYOUT STRUCTURE
+        ========================================
+        */
+        #app {
+            height: 100vh; max-width: 500px; margin: 0 auto;
+            display: flex; flex-direction: column; position: relative;
+            background: var(--bg-dark); box-shadow: 0 0 50px rgba(0,0,0,0.5);
+        }
+
+        header {
+            padding: 20px; display: flex; justify-content: space-between; align-items: center;
+            backdrop-filter: blur(20px); z-index: 100; border-bottom: 1px solid var(--glass-border);
+        }
+
+        .view {
+            flex: 1; overflow-y: auto; display: none;
+            padding: 20px 20px 180px 20px; scrollbar-width: none;
+        }
+        .view::-webkit-scrollbar { display: none; }
+        .view.active { display: block; animation: fadeIn 0.4s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: scale(1); } }
+
+        /* 
+        ========================================
+        HISTORY DRAWER (SIDEBAR)
+        ========================================
+        */
+        #history-drawer {
+            position: absolute; top: 0; left: -100%; width: 85%; height: 100%;
+            background: var(--surface); z-index: 1000; transition: var(--transition);
+            border-right: 1px solid var(--glass-border); display: flex; flex-direction: column;
+        }
+        #history-drawer.open { left: 0; box-shadow: 20px 0 50px rgba(0,0,0,0.8); }
+        .drawer-header { padding: 25px 20px; border-bottom: 1px solid var(--glass-border); font-weight: 800; font-size: 1.2rem; display: flex; justify-content: space-between; }
+        .history-list { flex: 1; overflow-y: auto; padding: 15px; }
+        .history-item {
+            padding: 15px; background: var(--glass); border-radius: 15px; margin-bottom: 10px;
+            cursor: pointer; transition: 0.3s; border: 1px solid transparent;
+            display: flex; align-items: center; gap: 12px;
+        }
+        .history-item:hover { background: rgba(255,255,255,0.1); border-color: var(--primary); }
+        .history-item i { color: var(--primary); font-size: 0.9rem; }
+        .history-item .title { flex: 1; font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        /* 
+        ========================================
+        CHAT UI
+        ========================================
+        */
+        .chat-container { display: flex; flex-direction: column; gap: 20px; }
+        .msg { max-width: 85%; padding: 15px 20px; border-radius: 22px; font-size: 0.95rem; line-height: 1.6; position: relative; animation: msgPop 0.3s ease; }
+        @keyframes msgPop { from { opacity: 0; transform: translateY(10px); } }
+        
+        .msg.user { align-self: flex-end; background: var(--primary); color: white; border-bottom-right-radius: 4px; box-shadow: 0 5px 15px var(--primary-glow); }
+        .msg.ai { align-self: flex-start; background: var(--surface); border: 1px solid var(--glass-border); border-bottom-left-radius: 4px; }
+        
+        /* Code Blocks */
+        pre { background: #000; color: #50fa7b; padding: 15px; border-radius: 12px; overflow-x: auto; font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; margin: 10px 0; border: 1px solid #333; }
+        
+        /* 
+        ========================================
+        STUDIO & TOOLS
+        ========================================
+        */
+        .card { background: var(--surface); border: 1px solid var(--glass-border); border-radius: var(--radius); padding: 20px; margin-bottom: 20px; }
+        .label { font-size: 0.75rem; color: var(--text-dim); text-transform: uppercase; margin-bottom: 8px; display: block; font-weight: 700; }
+        
+        input, textarea, select {
+            width: 100%; background: var(--glass); border: 1px solid var(--glass-border);
+            padding: 12px 15px; border-radius: 12px; color: var(--text-main); outline: none; transition: 0.3s;
+        }
+        input:focus { border-color: var(--primary); }
+        
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .btn-ghost {
+            width: 100%; padding: 16px; background: var(--primary); color: white; border: none;
+            border-radius: 15px; font-weight: 700; cursor: pointer; transition: 0.3s;
+        }
+        .btn-ghost:active { transform: scale(0.95); }
+
+        /* 
+        ========================================
+        INPUT BAR
+        ========================================
+        */
+        .footer-fixed { position: absolute; bottom: 0; width: 100%; z-index: 500; }
+        .input-panel { padding: 15px; background: linear-gradient(transparent, var(--bg-dark) 40%); }
+        .bar { 
+            background: rgba(255,255,255,0.08); backdrop-filter: blur(25px); 
+            border: 1px solid var(--glass-border); border-radius: 40px;
+            display: flex; align-items: center; padding: 6px 15px; gap: 10px;
+        }
+        .bar input { flex: 1; background: transparent; border: none; padding: 10px; font-size: 1rem; color: #fff; }
+        
+        .upload-preview {
+            width: 60px; height: 60px; border-radius: 10px; border: 2px solid var(--primary);
+            margin-bottom: 10px; position: relative; display: none;
+        }
+        .upload-preview img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; }
+        .close-up { position: absolute; -10px; -10px; background: red; color: white; border-radius: 50%; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+
+        /* 
+        ========================================
+        NAV BAR
+        ========================================
+        */
+        nav {
+            background: var(--nav-bg); backdrop-filter: blur(20px);
+            display: flex; justify-content: space-around; padding: 15px 0 30px 0;
+            border-top: 1px solid var(--glass-border);
+        }
+        nav i { font-size: 1.4rem; color: var(--text-dim); transition: 0.3s; cursor: pointer; }
+        nav i.active { color: var(--primary); transform: translateY(-5px); }
+
+        /* Utils */
+        .typing { display: none; color: var(--primary); font-size: 0.8rem; font-weight: 700; margin-bottom: 10px; }
+        .img-result-box { margin-top: 15px; border-radius: 15px; overflow: hidden; border: 1px solid var(--glass-border); }
+        .img-result-box img { width: 100%; display: block; }
+        .dl-bar { background: #000; padding: 10px; display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; }
+        .dl-link { color: var(--primary); text-decoration: none; font-weight: 800; }
+
+    </style>
+</head>
+<body>
+
+    <!-- 1. SPLASH -->
+    <div id="splash">
+        <div class="ghost-logo-anim">GHOST AI</div>
+        <div id="loading-txt" style="color: #444; margin-top: 20px;"><i class="fas fa-spinner fa-spin"></i> Initializing Neural Ghost...</div>
+        <button id="start-btn" onclick="exitSplash()">SYSTEM BOOT</button>
+    </div>
+
+    <!-- 2. MAIN APP -->
+    <div id="app">
+        
+        <!-- HISTORY DRAWER -->
+        <div id="history-drawer">
+            <div class="drawer-header">
+                <span>CHAT ARCHIVE</span>
+                <i class="fas fa-times" onclick="toggleDrawer()"></i>
+            </div>
+            <div class="history-list" id="history-items">
+                <!-- Session items -->
+            </div>
+            <div style="padding: 20px;">
+                <button class="btn-ghost" onclick="createNewSession()" style="background: var(--glass); border: 1px solid var(--primary); color: var(--primary);">
+                    <i class="fas fa-plus"></i> NEW CHAT
+                </button>
+            </div>
+        </div>
+
+        <header>
+            <i class="fas fa-bars fa-lg" onclick="toggleDrawer()" style="cursor:pointer"></i>
+            <div style="font-weight: 800; color: var(--primary); letter-spacing: 2px;">GHOST AI</div>
+            <i class="fas fa-plus-square fa-lg" onclick="createNewSession()" style="cursor:pointer"></i>
+        </header>
+
+        <!-- VIEWS -->
+        <div id="view-chat" class="view active">
+            <div id="chat-render" class="chat-container"></div>
+            <div id="typing-indicator" class="typing">GHOST IS THINKING...</div>
+        </div>
+
+        <div id="view-image" class="view">
+            <h2 style="margin:0 0 20px 0">IMAGE STUDIO</h2>
+            <div class="card">
+                <span class="label">Imagine Prompt</span>
+                <textarea id="lab-prompt" rows="3" placeholder="Futuristic cybernetic ghost floating over Tokyo..."></textarea>
+                
+                <div class="grid-2" style="margin-top: 15px;">
+                    <div>
+                        <span class="label">Width</span>
+                        <input type="number" id="lab-w" value="1024">
+                    </div>
+                    <div>
+                        <span class="label">Height</span>
+                        <input type="number" id="lab-h" value="1024">
+                    </div>
+                </div>
+                
+                <div style="margin-top: 15px;">
+                    <span class="label">Aspect Ratios</span>
+                    <div style="display: flex; gap: 10px;">
+                        <button onclick="setLabDim(1024,1024)" style="flex:1; padding:8px; border-radius:8px; border:1px solid #444; background:none; color:white;">1:1</button>
+                        <button onclick="setLabDim(1280,720)" style="flex:1; padding:8px; border-radius:8px; border:1px solid #444; background:none; color:white;">16:9</button>
+                        <button onclick="setLabDim(720,1280)" style="flex:1; padding:8px; border-radius:8px; border:1px solid #444; background:none; color:white;">9:16</button>
+                    </div>
+                </div>
+
+                <button class="btn-ghost" style="margin-top: 20px;" onclick="genLabImage()">GENERATE IMAGE</button>
+            </div>
+            <div id="lab-output"></div>
+        </div>
+
+        <div id="view-voice" class="view">
+            <h2 style="margin:0 0 20px 0">VOICE STUDIO</h2>
+            <div class="card">
+                <span class="label">Content</span>
+                <textarea id="voice-input" rows="4" placeholder="Hello, I am Ghost. What do you need today?"></textarea>
+                <div style="margin-top:15px">
+                    <span class="label">Character Tone</span>
+                    <select id="voice-tone">
+                        <option value="pNInz6obpg8ndclQU7n3">Ghost Prime (Deep)</option>
+                        <option value="EXAVITQu4vr4xnSDxMaL">Ghost Bella (Soft)</option>
+                        <option value="MF3mGyEYCl7XYW7LecjN">Ghost Scientist (Tech)</option>
+                    </select>
+                </div>
+                <button class="btn-ghost" style="margin-top: 20px;" onclick="genStudioVoice()">PLAY SYNTHESIS</button>
+            </div>
+            <div id="voice-history"></div>
+        </div>
+
+        <div id="view-settings" class="view">
+            <h2 style="margin:0 0 20px 0">SETTINGS</h2>
+            <div class="card">
+                <span class="label">Personalization Rules</span>
+                <textarea id="ai-rules" rows="4" oninput="saveRules()" placeholder="Speak in Hinglish, answer in bullet points, be aggressive..."></textarea>
+            </div>
+            <div class="card">
+                <span class="label">Appearance</span>
+                <div style="display:flex; gap:10px; margin-bottom:15px">
+                    <div onclick="setAccent('#ff0000')" style="width:30px; height:30px; border-radius:50%; background:#ff0000; border:2px solid #fff;"></div>
+                    <div onclick="setAccent('#ffffff')" style="width:30px; height:30px; border-radius:50%; background:#ffffff; border:2px solid #666;"></div>
+                    <div onclick="setAccent('#0078ff')" style="width:30px; height:30px; border-radius:50%; background:#0078ff; border:2px solid #fff;"></div>
+                    <div onclick="setAccent('#00ff88')" style="width:30px; height:30px; border-radius:50%; background:#00ff88; border:2px solid #fff;"></div>
+                </div>
+                <select id="theme-sel" onchange="toggleTheme()">
+                    <option value="dark">Dark AMOLED</option>
+                    <option value="light">Glass White</option>
+                </select>
+            </div>
+            <button class="btn-ghost" style="background:rgba(255,0,0,0.1); color:red; border:1px solid red;" onclick="wipeData()">WIPE ALL MEMORY</button>
+        </div>
+
+        <!-- INTERACTION -->
+        <div class="footer-fixed">
+            <div class="input-panel">
+                <div id="up-box" class="upload-preview">
+                    <img id="up-img" src="">
+                    <div class="close-up" onclick="cancelUpload()">×</div>
+                </div>
+                <div class="bar">
+                    <label for="file-upload"><i class="fas fa-camera"></i></label>
+                    <input type="file" id="file-upload" style="display:none" accept="image/*" onchange="previewFile(this)">
+                    <input type="text" id="main-in" placeholder="Ask Ghost anything..." onkeypress="handleKey(event)">
+                    <i class="fas fa-paper-plane" onclick="sendRequest()"></i>
+                </div>
+            </div>
+            <nav>
+                <i class="fas fa-ghost active" onclick="switchView('chat', this)"></i>
+                <i class="fas fa-brush" onclick="switchView('image', this)"></i>
+                <i class="fas fa-wave-square" onclick="switchView('voice', this)"></i>
+                <i class="fas fa-cog" onclick="switchView('settings', this)"></i>
+            </nav>
+        </div>
+    </div>
+
+    <script>
+        /* 
+        ========================================
+        JS LOGIC - GHOST CORE
+        ========================================
+        */
+        const PPLX_API = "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";
+        const EL_API = "16bc562d24b6090fe5035c9458707fe9";
+
+        let state = {
+            sessions: JSON.parse(localStorage.getItem('ghost_sessions')) || [],
+            currentSessionId: null,
+            rules: localStorage.getItem('ghost_rules') || "Be helpful and concise.",
+            accent: localStorage.getItem('ghost_accent') || '#ff0000',
+            theme: localStorage.getItem('ghost_theme') || 'dark',
+            tempImg: null
+        };
+
+        // Initialize
+        window.onload = () => {
+            setTimeout(() => {
+                document.getElementById('loading-txt').style.display = 'none';
+                document.getElementById('start-btn').style.display = 'block';
+            }, 2000);
+
+            document.getElementById('ai-rules').value = state.rules;
+            document.getElementById('theme-sel').value = state.theme;
+            applyAccent(state.accent);
+            applyTheme(state.theme);
+            
+            if(state.sessions.length > 0) {
+                loadSession(state.sessions[0].id);
+            } else {
+                createNewSession();
+            }
+            renderDrawer();
+        };
+
+        function exitSplash() {
+            document.getElementById('splash').style.opacity = '0';
+            setTimeout(() => document.getElementById('splash').style.display = 'none', 600);
+        }
+
+        // Drawer & Session Logic
+        function toggleDrawer() { document.getElementById('history-drawer').classList.toggle('open'); }
+
+        function createNewSession() {
+            const id = 'sess_' + Date.now();
+            const newSess = { id: id, title: "New Conversation", messages: [] };
+            state.sessions.unshift(newSess);
+            state.currentSessionId = id;
+            save();
+            renderDrawer();
+            renderChat();
+            if(document.getElementById('history-drawer').classList.contains('open')) toggleDrawer();
+        }
+
+        function loadSession(id) {
+            state.currentSessionId = id;
+            renderChat();
+            renderDrawer();
+            if(document.getElementById('history-drawer').classList.contains('open')) toggleDrawer();
+        }
+
+        function renderDrawer() {
+            const list = document.getElementById('history-items');
+            list.innerHTML = '';
+            state.sessions.forEach(s => {
+                const activeClass = s.id === state.currentSessionId ? 'style="border-color: var(--primary)"' : '';
+                list.innerHTML += `
+                    <div class="history-item" onclick="loadSession('${s.id}')" ${activeClass}>
+                        <i class="fas fa-comment-alt"></i>
+                        <div class="title">${s.title}</div>
+                        <i class="fas fa-trash-alt" style="color:#444; font-size:0.7rem;" onclick="deleteSession(event, '${s.id}')"></i>
+                    </div>
+                `;
+            });
+        }
+
+        function deleteSession(e, id) {
+            e.stopPropagation();
+            state.sessions = state.sessions.filter(s => s.id !== id);
+            if(state.currentSessionId === id) {
+                if(state.sessions.length > 0) loadSession(state.sessions[0].id);
+                else createNewSession();
+            }
+            save();
+            renderDrawer();
+        }
+
+        // Chat Core
+        async function sendRequest() {
+            const input = document.getElementById('main-in');
+            const text = input.value.trim();
+            if(!text && !state.tempImg) return;
+
+            const session = state.sessions.find(s => s.id === state.currentSessionId);
+            
+            // Add user message
+            const userMsg = { role: 'user', content: text, img: state.tempImg };
+            session.messages.push(userMsg);
+            
+            // Auto-set title for first message
+            if(session.title === "New Conversation") {
+                session.title = text.substring(0, 25) + "...";
+            }
+
+            renderChat();
+            input.value = '';
+            cancelUpload();
+            
+            document.getElementById('typing-indicator').style.display = 'block';
+
+            try {
+                const res = await fetch('https://api.perplexity.ai/chat/completions', {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${PPLX_API}`, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        model: "sonar-pro",
+                        messages: [
+                            { role: "system", content: `You are GHOST AI. Follow these rules: ${state.rules}` },
+                            ...session.messages.map(m => ({ role: m.role, content: m.content }))
+                        ]
+                    })
+                });
+                const data = await res.json();
+                const aiText = data.choices[0].message.content;
+                
+                session.messages.push({ role: 'ai', content: aiText });
+                document.getElementById('typing-indicator').style.display = 'none';
+                
+                renderChat();
+                save();
+
+                // Auto Trigger Image
+                if(text.toLowerCase().includes('generate image')) {
+                    autoGenImage(text);
+                }
+
+            } catch (err) {
+                document.getElementById('typing-indicator').style.display = 'none';
+                session.messages.push({ role: 'ai', content: "System Error. Ghost couldn't process the link." });
+                renderChat();
+            }
+        }
+
+        function renderChat() {
+            const container = document.getElementById('chat-render');
+            container.innerHTML = '';
+            const session = state.sessions.find(s => s.id === state.currentSessionId);
+            if(!session) return;
+
+            session.messages.forEach(m => {
+                const div = document.createElement('div');
+                div.className = `msg ${m.role}`;
+                let html = m.img ? `<img src="${m.img}" style="width:100%; border-radius:12px; margin-bottom:10px;">` : '';
+                
+                // Code block support
+                let content = m.content;
+                if(content.includes('```')) {
+                    content = content.replace(/```(.*?)\n([\s\S]*?)```/g, '<pre><code>$2</code></pre>');
+                    div.innerHTML = html + content;
+                } else {
+                    div.innerHTML = html + `<div>${content}</div>`;
+                }
+                container.appendChild(div);
+            });
+            document.getElementById('view-chat').scrollTop = document.getElementById('view-chat').scrollHeight;
+        }
+
+        // Image & Voice Lab
+        function setLabDim(w, h) {
+            document.getElementById('lab-w').value = w;
+            document.getElementById('lab-h').value = h;
+        }
+
+        function genLabImage() {
+            const prompt = document.getElementById('lab-prompt').value;
+            const w = document.getElementById('lab-w').value;
+            const h = document.getElementById('lab-h').value;
+            if(!prompt) return;
+
+            const out = document.getElementById('lab-output');
+            out.innerHTML = `<div class="typing" style="display:block">PAINTING GHOSTLY VISION...</div>`;
+            
+            const seed = Math.floor(Math.random() * 99999);
+            const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${w}&height=${h}&seed=${seed}&nologo=true`;
+            
+            const img = new Image();
+            img.src = url;
+            img.onload = () => {
+                out.innerHTML = `
+                    <div class="img-result-box">
+                        <img src="${url}">
+                        <div class="dl-bar">
+                            <span>${w}x${h}px</span>
+                            <a href="${url}" download="ghost.jpg" class="dl-link">SAVE TO DEVICE</a>
+                        </div>
+                    </div>
+                `;
+            };
+        }
+
+        function autoGenImage(prompt) {
+            const container = document.getElementById('chat-render');
+            const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=1024&height=1024&nologo=true`;
+            const div = document.createElement('div');
+            div.className = "msg ai";
+            div.innerHTML = `
+                <div style="margin-bottom:10px;">Ghost vision generated:</div>
+                <div class="img-result-box">
+                    <img src="${url}">
+                    <div class="dl-bar"><a href="${url}" target="_blank" class="dl-link">DOWNLOAD</a></div>
+                </div>
+            `;
+            container.appendChild(div);
+            document.getElementById('view-chat').scrollTop = document.getElementById('view-chat').scrollHeight;
+        }
+
+        async function genStudioVoice() {
+            const text = document.getElementById('voice-input').value;
+            const vId = document.getElementById('voice-tone').value;
+            if(!text) return;
+
+            const btn = event.target;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> SYNTHESIZING...';
+
+            try {
+                const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${vId}`, {
+                    method: 'POST',
+                    headers: { 'xi-api-key': EL_API, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text: text, model_id: "eleven_monolingual_v1" })
+                });
+                const blob = await res.blob();
+                const url = URL.createObjectURL(blob);
+                const audio = new Audio(url);
+                audio.play();
+
+                document.getElementById('voice-history').innerHTML = `
+                    <div class="card" onclick="new Audio('${url}').play()" style="cursor:pointer; display:flex; align-items:center; gap:15px;">
+                        <i class="fas fa-play-circle fa-2x" style="color:var(--primary)"></i>
+                        <span style="font-size:0.8rem">${text.substring(0, 40)}...</span>
+                    </div>
+                ` + document.getElementById('voice-history').innerHTML;
+                
+                btn.innerHTML = 'PLAY SYNTHESIS';
+            } catch(e) { btn.innerHTML = 'ERROR'; }
+        }
+
+        // Utils & UI
+        function switchView(view, el) {
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            document.getElementById('view-'+view).classList.add('active');
+            document.querySelectorAll('nav i').forEach(i => i.classList.remove('active'));
+            el.classList.add('active');
+        }
+
+        function handleKey(e) { if(e.key === 'Enter') sendRequest(); }
+
+        function previewFile(input) {
+            const file = input.files[0];
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                state.tempImg = e.target.result;
+                document.getElementById('up-img').src = e.target.result;
+                document.getElementById('up-box').style.display = 'block';
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function cancelUpload() {
+            state.tempImg = null;
+            document.getElementById('up-box').style.display = 'none';
+            document.getElementById('file-upload').value = '';
+        }
+
+        function save() { localStorage.setItem('ghost_sessions', JSON.stringify(state.sessions)); }
+        function saveRules() { 
+            state.rules = document.getElementById('ai-rules').value;
+            localStorage.setItem('ghost_rules', state.rules); 
+        }
+
+        function setAccent(c) {
+            state.accent = c;
+            localStorage.setItem('ghost_accent', c);
+            applyAccent(c);
+        }
+        function applyAccent(c) {
+            document.documentElement.style.setProperty('--primary', c);
+            document.documentElement.style.setProperty('--primary-glow', c + '66');
+        }
+
+        function toggleTheme() {
+            const t = document.getElementById('theme-sel').value;
+            state.theme = t;
+            localStorage.setItem('ghost_theme', t);
+            applyTheme(t);
+        }
+        function applyTheme(t) {
+            document.body.className = (t === 'light') ? 'light-mode' : '';
+        }
+
+        function wipeData() {
+            if(confirm("Erase all Ghost memory?")) {
+                localStorage.clear();
+                location.reload();
+            }
+        }
+    </script>
+</body>
+</html>
